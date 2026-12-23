@@ -18,7 +18,7 @@ const AGENT = process.env.HTTPS_AGENT ? require(process.env.HTTPS_AGENT) : null;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lat = { answer: [], join: [], shoot: [] };
-const stats = { answers: 0, correct: 0, rejected: 0, errors: [], reconnects: 0, phases: {}, dupBlocked: 0, shots: 0, goals: 0, dupShotBlocked: 0, badAimBlocked: 0, roundResults: 0, items: 0, finals: 0, special: 0, modes: {}, actErr: {}, myShots: {}, rrShots: {}, autoFilled: 0, outcomes: {} };
+const stats = { answers: 0, correct: 0, rejected: 0, errors: [], reconnects: 0, phases: {}, dupBlocked: 0, shots: 0, goals: 0, dupShotBlocked: 0, badAimBlocked: 0, roundResults: 0, items: 0, finals: 0, special: 0, modes: {}, actErr: {}, myShots: {}, rrShots: {}, autoFilled: 0, autoRejoin: 0, outcomes: {} };
 let cookie = '';
 async function http(path, opts = {}) {
   const r = await fetch(BASE + path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', cookie }, body: opts.body ? JSON.stringify(opts.body) : undefined });
@@ -60,6 +60,8 @@ class Bot {
     this.s.on('cresult', r => { if (r.correct) stats.correct++; if (r.item) stats.items++; if (r.correct && !M.BALLS[r.ball]?.special) stats.errors.push('trả lời đúng mà không nhận bóng đặc biệt'); if (!r.correct && r.ball !== 'normal') stats.errors.push('trả lời sai mà nhận bóng đặc biệt'); this.lastResult = r; });
     this.s.on('roundResult', r => { if (this.i === 0 && !r.restored) stats.roundResults++; this.lastRound = r; if (r.shot && !r.restored && !this.seenR.has(r.round)) { this.seenR.add(r.round); (stats.rrShots[r.round] ||= []).push(r.shot.outcome); if (r.shot.server) stats.autoFilled++; } });
     this.s.on('tally', () => stats.errors.push('học sinh nhận được bảng sút của màn chiếu'));
+    // mạng chập chờn: socket tự nối lại thì vào lại phòng bằng khóa cũ, như điện thoại thật
+    this.s.io.on('reconnect', () => { stats.autoRejoin++; this.join().catch(() => {}); });
     this.s.on('kicked', () => stats.errors.push(`học sinh ${this.i + 1} bị mời ra`));
   }
   async join() {
@@ -122,9 +124,12 @@ async function main() {
   const t0 = Date.now();
   const st = await emit(host, 'host:start'); if (st?.error) throw new Error(st.error);
   setTimeout(() => { for (const b of bots.slice(0, 5)) b.reconnect(); }, 30000);
+  let resWait = 0;
   while (true) {
     await sleep(1000);
     if (hphase?.phase === 'results' && bots.every(b => b.final || !b.id)) break;
+    if (hphase?.phase === 'results') { resWait = resWait || Date.now(); if (Date.now() - resWait > 20000) { stats.errors.push(`${bots.filter(b => !b.final).length} học sinh chưa nhận kết quả cuối: ${bots.filter(b => !b.final).map(b => b.i + 1 + (b.s.connected ? '' : ' (mất kết nối)')).join(', ')}`); break; } }
+    if ((Date.now() - t0) % 30000 < 1000) console.log(`  … ${Math.round((Date.now() - t0) / 1000)}s: ${hphase?.phase} vòng ${hphase?.round ?? '-'}, ${bots.filter(b => b.s.connected).length}/${bots.length} đang kết nối`);
     if (Date.now() - t0 > 15 * 60000) { stats.errors.push('quá thời gian chờ'); break; }
   }
   const dur = (Date.now() - t0) / 1000;
@@ -149,7 +154,7 @@ async function main() {
   console.log('Các vòng:', log.map(x => `${x.round}:${x.keeperName}/${x.eventName} ${x.goal}/${x.shots}`).join(' | '));
   console.log(`Loạt sút quyết định: ${fin?.goal}/${fin?.shots} bàn, đúng cả lớp ${fin?.accuracy}% / mục tiêu ${fin?.target}% → ${fin?.super ? 'CÚ SÚT TRI THỨC' : 'chưa đạt'}`);
   if (TEAMS) console.log('Đội:', (hphase?.results?.teams || []).map(t => `${t.name} ${t.members} bạn, KT TB ${t.knowledgeAvg}, ${t.goals} bàn (${t.goalsAvg}/người)`).join(' | '));
-  console.log(`Kết nối lại ${stats.reconnects}; nhận kết quả cuối ${stats.finals}; đúng cả lớp ${hstate?.classAccuracy}%`);
+  console.log(`Kết nối lại ${stats.reconnects} (tự nối lại ${stats.autoRejoin}); nhận kết quả cuối ${stats.finals}; đúng cả lớp ${hstate?.classAccuracy}%`);
   console.log('Lỗi hành động (bình thường khi bấm sát giờ):', JSON.stringify(stats.actErr));
   console.log(`Độ trễ: vào phòng ${q(lat.join)}; gửi đáp án ${q(lat.answer)}; sút ${q(lat.shoot)}`);
   console.log(`Báo cáo: ${rep.players.length} học sinh, ${rep.questions.length} câu hỏi, ${rep.match.rounds.length} vòng sút`);
