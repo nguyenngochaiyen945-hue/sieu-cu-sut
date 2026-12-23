@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1f1440">
+<title>Tham gia – Siêu Cú Sút</title>
+<link rel="icon" href="/img/icon.svg">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/game.css">
+<link rel="stylesheet" href="/css/sc.css">
+</head>
+<body class="player">
+<div id="bgPitch" class="bg-field"></div>
+<!-- Màn hình tham gia -->
+<section id="joinView" class="p-wrap">
+  <div class="logo sc-logo"><span class="l1">SIÊU CÚ SÚT</span><span class="l2">ĐẠI CHIẾN SÂN CỎ TRI THỨC</span></div>
+  <div class="panel fancy stack join-card">
+    <div id="stepCode">
+      <label class="f" for="inCode">Mã phòng (6 chữ số)</label>
+      <input class="input big-input" id="inCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+      <div class="row" style="margin-top:12px;justify-content:center"><button class="btn gold lg" id="btnCode">Tiếp tục</button></div>
+      <p class="muted small center">Mã phòng hiện trên màn hình của thầy cô. Em cũng có thể quét mã QR.</p>
+    </div>
+    <div id="stepHero" class="hidden stack">
+      <div class="center"><b id="roomTitle"></b></div>
+      <div class="grid2">
+        <div><label class="f" for="inName">Họ và tên</label><input class="input" id="inName" maxlength="40" placeholder="Ví dụ: Nguyễn Minh An" autocomplete="name"></div>
+        <div><label class="f" id="codeLbl" for="inSid">Mã học sinh (nếu có)</label><input class="input" id="inSid" maxlength="30" placeholder="Không bắt buộc"></div>
+      </div>
+      <label class="f">Chọn cầu thủ của em</label>
+      <div class="av-grid" id="avGrid"></div>
+      <div class="sw" id="colGrid"></div>
+      <div class="row" style="justify-content:center"><button class="btn gold xl" id="btnJoin">Ra sân thôi!</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- Màn hình chơi -->
+<section id="gameView" class="hidden">
+  <div class="hud">
+    <div class="hud-top">
+      <div class="phase-chip" id="phaseChip"><small id="hRound"></small><b id="hPhase">Phòng chờ</b><span id="hTimer"></span></div>
+      <div class="grow"></div>
+      <div class="hud-stats" id="hStats"></div>
+      <button class="icon-btn" id="btnSound" title="Âm thanh" aria-label="Bật/tắt âm thanh"></button>
+      <button class="icon-btn" id="btnSettings" title="Cài đặt" aria-label="Cài đặt"></button>
+    </div>
+  </div>
+  <div class="shoot-view hidden" id="shootView">
+    <div class="sv-stage" id="svStage"><canvas id="svCanvas"></canvas>
+      <div class="sv-info" id="svInfo"></div>
+      <div class="sv-ball" id="svBall"></div>
+      <div class="sv-timer" id="svTimer"></div>
+      <div class="sv-swipe" id="svSwipe">Vuốt lên từ quả bóng để sút</div>
+    </div>
+    <div class="sv-controls" id="svControls">
+      <div class="aim-row">
+        <div class="aim-grid" id="aimGrid" role="group" aria-label="Chọn góc sút"></div>
+        <div class="aim-side">
+          <div class="aim-tip" id="aimTip">Chọn góc sút: chạm vào khung thành hoặc ô bên cạnh</div>
+          <button class="btn ghost sm" id="btnAuto">Sút tự động</button>
+        </div>
+      </div>
+      <div class="meter" id="meter" aria-label="Thanh lực sút"><div class="m-zone" id="mZone"></div><i id="mNeedle"></i><span class="m-l">Nhẹ</span><span class="m-c">Lực vàng</span><span class="m-r">Mạnh</span></div>
+      <button class="kick-btn" id="kickBtn" disabled><span>SÚT!</span><small id="kickHint">chọn góc sút trước</small></button>
+    </div>
+    <div class="sv-result hidden" id="svResult"></div>
+  </div>
+  <div class="movie-view hidden" id="movieView"><div class="mv-screen"><canvas id="mvCanvas"></canvas></div><div class="mv-note" id="mvNote"></div></div>
+  <div class="panel-sheet hidden" id="sheet"><div class="sheet-in panel fancy"><button class="sheet-x" id="sheetX" aria-label="Đóng">×</button><div id="sheetBody"></div></div></div>
+  <div class="overlay hidden" id="ov"></div>
+  <div class="qwrap hidden" id="qwrap"><div class="qcard panel fancy" id="qcard"></div></div>
+</section>
+<script type="module" src="/js/play.js"></script>
+</body>
+</html>

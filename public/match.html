@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xem lại trận đấu – Siêu Cú Sút</title>
+<link rel="icon" href="/img/icon.svg">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/sc.css">
+<style>
+  body { background: #06122e; overflow: hidden; height: 100vh; margin: 0; }
+  #screen { position: fixed; inset: 0; }
+  .mv-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 5; background: rgba(10,22,60,.9); padding: 8px 12px; border-radius: 16px; transition: opacity .5s; flex-wrap: wrap; justify-content: center; }
+  body.playing .mv-bar { opacity: 0; } body.playing .mv-bar:hover { opacity: 1; }
+  .mv-bar b { font-family: var(--title); color: #ffd23f; white-space: nowrap; }
+  .mv-start { position: fixed; inset: 0; display: grid; place-items: center; z-index: 4; background: radial-gradient(circle, rgba(16,40,100,.82), rgba(3,8,24,.96) 75%); }
+  .mv-start .panel { text-align: center; max-width: 640px; }
+  .mv-start h1 { font-family: var(--title); color: #ffd23f; margin: 6px 0; }
+  .mv-list { text-align: left; font-size: .92rem; margin: 10px 0; max-height: 40vh; overflow: auto; }
+  .mv-list div { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .mv-cap { position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(10,22,60,.85); color: #fff; padding: 6px 16px; border-radius: 14px; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="screen"><canvas id="cv" style="width:100%;height:100%;display:block"></canvas></div>
+<div class="mv-cap hidden" id="cap"></div>
+<div class="mv-start" id="start"><div class="panel fancy"><small class="muted" id="cls"></small><h1 id="ttl">Đang tải trận đấu…</h1><div class="mv-list" id="vl"></div><button class="btn gold xl" id="bPlay" disabled>▶ Xem lại trận đấu</button><p class="muted small">Nhấn F để xem toàn màn hình · Phím cách để xem lại</p></div></div>
+<div class="mv-bar"><b id="barT">Siêu Cú Sút</b><button class="btn sm gold" id="bAgain">Xem lại từ đầu</button><button class="btn sm" id="bFinale">Cú sút cuối</button><button class="btn sm ghost" id="bFull">Toàn màn hình</button><a class="btn sm ghost" href="/giao-vien#lich-su">Về trang giáo viên</a></div>
+<script type="module">
+  import { api, toast, esc } from '/js/common.js';
+  import { PitchView, kickerInfo, speak } from '/js/pitch.js';
+  import { ensureAudio, playMusic } from '/js/audio.js';
+  import * as F from '/js/shared/football.mjs';
+  const id = new URLSearchParams(location.search).get('id');
+  const $ = (s) => document.getElementById(s);
+  const pv = new PitchView($('cv'), { mode: 'host', sound: true });
+  let data = null; let run = 0;
+  const cap = (t) => { $('cap').textContent = t; $('cap').classList.toggle('hidden', !t); };
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const teamsOn = () => (data?.teams || []).some(t => t.members);
+  function board() {
+    const t = (data.teams || []).filter(x => x.members);
+    pv.scoreText = (data.className ? `LỚP ${data.className}\n` : '') + (t.length ? t.map(x => `${x.name.split(' ').pop().toUpperCase()} ${x.goals}`).join(' – ') : `${data.rounds.reduce((a, r) => a + (r.goal || 0), 0)} BÀN THẮNG`);
+  }
+  function playShot(h, keeper) {
+    return new Promise(res => {
+      pv.setRound({ keeper, event: h.shot.ev || 'none', wind: 0, startAt: 0 });
+      pv.kicker = kickerInfo({ ...h, id: h.shot.id }, teamsOn());
+      pv.play(h.shot, { slow: F.isGoal(h.shot), kicker: pv.kicker, voice: true, onEnd: res });
+    });
+  }
+  function finale() {
+    const f = data.final; if (!f) return Promise.resolve();
+    const n = Math.max(6, Math.min(48, f.shots || data.rounds.reduce((a, r) => a + (r.shots || 0), 0) / Math.max(1, data.rounds.length)));
+    const pool = Object.keys(F.BALLS);
+    const balls = Array.from({ length: n }, (_, i) => ({ ball: f.super && i % 2 ? pool[i % pool.length] : 'normal', goal: i < (f.goal || 0) }));
+    cap(f.super ? `CÚ SÚT TRI THỨC · cả lớp đúng ${f.accuracy}% (mục tiêu ${f.target}%)` : `Cú sút toàn lớp · đúng ${f.accuracy}% / mục tiêu ${f.target}%`);
+    playMusic('suspense');
+    return new Promise(res => { pv.playFinale({ super: f.super, balls, onEnd: res }); if (f.super) setTimeout(() => speak('Vào! Tri thức lên ngôi!'), 6900); });
+  }
+  async function play(onlyFinal) {
+    const my = ++run; ensureAudio(); $('start').classList.add('hidden'); document.body.classList.add('playing'); board(); playMusic('stadium');
+    if (!onlyFinal) for (const r of data.rounds) {
+      if (my !== run) return; if (!r.highlight?.shot) continue;
+      cap(`Vòng ${r.round} · ${r.keeperName || ''} · ${r.goal}/${r.shots} bàn · pha đáng nhớ: ${r.highlight.name}`);
+      await playShot(r.highlight, r.keeper); await wait(600);
+    }
+    if (my !== run) return;
+    if (data.final?.highlight?.shot) { cap(`Loạt sút quyết định · ${data.final.highlight.name}`); await playShot(data.final.highlight, 'giant'); await wait(600); }
+    if (my !== run) return;
+    await finale(); if (my !== run) return;
+    cap(data.final?.super ? 'VÀOOOOOO! TRI THỨC LÊN NGÔI!' : 'Cả lớp đã chiến đấu hết mình!'); document.body.classList.remove('playing');
+  }
+  api(`/api/sessions/${id}/match`).then(d => {
+    data = d; board();
+    const goals = d.rounds.reduce((a, r) => a + (r.goal || 0), 0), shots = d.rounds.reduce((a, r) => a + (r.shots || 0), 0);
+    $('ttl').textContent = `${goals} bàn thắng / ${shots} cú sút`; $('barT').textContent = d.session.title;
+    $('cls').textContent = `${d.session.title} · mã phòng ${d.session.code}`;
+    $('vl').innerHTML = d.rounds.map(r => `<div><b>Vòng ${r.round} – ${esc(r.keeperName || '')}</b>${r.eventName && r.event !== 'none' ? ` · ${esc(r.eventName)}` : ''}: ${r.goal}/${r.shots} bàn${r.highlight ? ` · <span class="muted">pha đáng nhớ: ${esc(r.highlight.name)}</span>` : ''}</div>`).join('')
+      + (d.final ? `<div><b>Loạt sút quyết định – ${esc(F.GIANT.name)}</b>: ${d.final.goal ?? 0}/${d.final.shots ?? 0} bàn · ${d.final.super ? '★ CÚ SÚT TRI THỨC' : `đúng ${d.final.accuracy}% / mục tiêu ${d.final.target}%`}</div>` : '')
+      + ((d.teams || []).filter(t => t.members).length ? `<div>${d.teams.filter(t => t.members).map(t => `<b style="color:${t.color}">${esc(t.name)}</b> ${t.goals} bàn (TB ${t.goalsAvg}) · KT TB ${t.knowledgeAvg}`).join(' &nbsp; ')}</div>` : '');
+    const b = $('bPlay'); b.disabled = false; b.onclick = () => play();
+  }).catch(e => { $('ttl').textContent = e.message; toast(e.message, 'err'); });
+  $('bAgain').onclick = () => data && play(); $('bFinale').onclick = () => data && play(true);
+  const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); };
+  $('bFull').onclick = full;
+  addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') full(); if (e.key === ' ' && data) { e.preventDefault(); play(); } });
+</script>
+</body>
+</html>

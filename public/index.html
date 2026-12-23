@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siêu Cú Sút – Đại Chiến Sân Cỏ Tri Thức</title>
+<meta name="description" content="Trò chơi khởi động 5–7 phút cho cả lớp: trả lời câu hỏi, nhận bóng đặc biệt và sút penalty vào lưới những thủ môn hoạt hình vui nhộn.">
+<link rel="icon" href="/img/icon.svg">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/sc.css">
+<style>
+  .hero-bg { position: fixed; inset: 0; z-index: -1; }
+  .landing { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 20px 16px 40px; gap: 18px; position: relative; z-index: 2; }
+  .landing .logo { margin-bottom: auto; margin-top: 4vh; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); gap: 16px; }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
+  .cards .panel { text-align: center; }
+  .join-line { display: flex; gap: 8px; }
+  .join-line input { text-align: center; font: 800 1.6rem var(--title); letter-spacing: 6px; }
+</style>
+</head>
+<body>
+<div class="hero-bg stage" id="bg"></div>
+<div class="landing">
+  <div class="logo sc-logo"><span class="l1">SIÊU CÚ SÚT</span><span class="l2">ĐẠI CHIẾN SÂN CỎ TRI THỨC</span></div>
+  <div class="cards">
+    <div class="panel fancy stack"><h2>Học sinh</h2><p class="muted">Nhập mã phòng 6 chữ số do giáo viên cung cấp – không cần tài khoản.</p>
+      <form class="join-line" id="jf"><input class="input" id="jc" inputmode="numeric" maxlength="6" placeholder="000000"><button class="btn gold">Vào</button></form></div>
+    <div class="panel fancy stack"><h2>Giáo viên</h2><p class="muted">Soạn câu hỏi 12 dạng, tổ chức trận đấu khởi động 5–7 phút, trình chiếu trực tiếp và xem báo cáo.</p>
+      <a class="btn green lg" href="/giao-vien">Đăng nhập / Đăng ký</a></div>
+  </div>
+</div>
+<script type="module">
+  document.getElementById('jf').onsubmit = (e) => { e.preventDefault(); const c = document.getElementById('jc').value.replace(/\D/g, ''); location.href = '/play' + (c ? '?code=' + c : ''); };
+  Promise.all([import('/js/pitch.js'), import('/js/shared/football.mjs')]).then(([{ PitchView }, F]) => {
+    const el = document.getElementById('bg'); const cv = document.createElement('canvas'); cv.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(cv);
+    const pv = new PitchView(cv, { mode: 'host', sound: false, calm: true }); pv.noBoard = true;
+    let n = 0;
+    const run = () => {
+      const keeper = F.KEEPER_ORDER[n % F.KEEPER_ORDER.length]; const ev = 'none'; n++;
+      const balls = Object.keys(F.BALLS); const ball = balls[Math.floor(Math.random() * balls.length)];
+      const now = Date.now(); pv.setRound({ keeper, event: ev, wind: 0, startAt: now });
+      const shot = F.simulateShot({ key: 'demo' + n + Math.random(), aim: Math.floor(Math.random() * 9), power: 0.5 + Math.random() * 0.35, ball, keeper, ev, atMs: 3000 });
+      setTimeout(() => pv.play(shot, { slow: F.isGoal(shot), silent: true, onEnd: () => setTimeout(run, 1200) }), 900);
+    };
+    run();
+  }).catch(e => console.warn(e));
+</script>
+</body>
+</html>
